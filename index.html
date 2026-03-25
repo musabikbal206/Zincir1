@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kıyafet Rengi Takibi - Zinciri Kırma</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Tailwind slate-50 */
+        }
+        
+        /* Özel renk seçici inputunu gizle ama tıklanabilir tut */
+        input[type="color"] {
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: pointer;
+        }
+
+        /* Takvim günleri için hover efekti */
+        .day-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .day-btn:hover {
+            transform: scale(1.15);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            z-index: 10;
+        }
+
+        /* Scrollbar stillendirme */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header Bölümü -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-100 p-2 rounded-lg text-indigo-600">
+                        <i data-lucide="shirt" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-violet-500">
+                            Zinciri Kırma!
+                        </h1>
+                        <p class="text-xs text-slate-500 font-medium">Kıyafet Rengi Günlüğü</p>
+                    </div>
+                </div>
+
+                <!-- İstatistikler -->
+                <div class="flex items-center gap-6 bg-slate-50 px-4 py-2 rounded-xl border border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="flame" class="w-5 h-5 text-orange-500"></i>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Mevcut Zincir</span>
+                            <span id="streak-counter" class="text-lg font-bold text-slate-700 leading-none">0 Gün</span>
+                        </div>
+                    </div>
+                    <div class="w-px h-8 bg-slate-200"></div>
+                    <div class="flex flex-col">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">İşaretlenen</span>
+                        <span id="total-days" class="text-lg font-bold text-slate-700 leading-none">0 Gün</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Araç Çubuğu (Renk Paleti) -->
+        <div class="border-t border-slate-100 bg-white/80 backdrop-blur-md">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center gap-4">
+                <span class="text-sm font-semibold text-slate-600 flex items-center gap-2">
+                    <i data-lucide="palette" class="w-4 h-4"></i> Fırça Rengi:
+                </span>
+                
+                <div id="color-palette" class="flex flex-wrap items-center gap-2">
+                    <!-- Renk butonları JS ile buraya eklenecek -->
+                </div>
+
+                <div class="w-px h-6 bg-slate-200 mx-2 hidden sm:block"></div>
+
+                <!-- Özel Renk ve Silgi -->
+                <div class="flex items-center gap-2 ml-auto sm:ml-0">
+                    <div class="relative w-10 h-10 rounded-full border-2 border-slate-200 shadow-sm flex items-center justify-center bg-gradient-to-br from-pink-400 via-purple-400 to-indigo-400 hover:scale-105 transition-transform" title="Özel Renk Seç">
+                        <i data-lucide="plus" class="w-4 h-4 text-white"></i>
+                        <input type="color" id="custom-color-picker" value="#3b82f6">
+                    </div>
+                    
+                    <button id="eraser-btn" class="w-10 h-10 rounded-full border-2 border-slate-200 bg-white text-slate-500 shadow-sm flex items-center justify-center hover:bg-slate-50 hover:text-red-500 hover:border-red-200 transition-all" title="Silgi (Rengi Kaldır)">
+                        <i data-lucide="eraser" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik (Takvim Grid) -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        <!-- Aktif seçili rengi gösteren küçük bir bilgi -->
+        <div class="mb-6 flex justify-center">
+            <div class="inline-flex items-center gap-3 bg-white px-4 py-2 rounded-full shadow-sm border border-slate-200">
+                <span class="text-sm text-slate-600 font-medium">Şu an seçili olan:</span>
+                <div id="active-color-indicator" class="w-6 h-6 rounded-full shadow-inner border border-black/10 flex items-center justify-center">
+                    <i id="eraser-indicator-icon" data-lucide="eraser" class="w-3 h-3 text-slate-400 hidden"></i>
+                </div>
+            </div>
+        </div>
+
+        <div id="calendar-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- Aylar JS ile buraya çizilecek -->
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto text-center">
+        <p class="text-sm text-slate-400 flex items-center justify-center gap-2">
+            Her gün yeni bir renk <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i> Zinciri Kırma!
+        </p>
+    </footer>
+
+    <script>
+        // --- UYGULAMA DURUMU (STATE) ---
+        const YEAR = 2026;
+        let activeColor = '#000000'; // Varsayılan renk siyah
+        let isEraserActive = false;
+        
+        // Örnek verilerle başlatıyoruz (Zinciri kırma hissiyatını göstermek için)
+        // Gerçek bir uygulamada bu veriler localStorage veya veritabanından gelir.
+        const dayColors = {
+            '2026-03-20': '#000000',
+            '2026-03-21': '#1e3a8a',
+            '2026-03-22': '#b91c1c',
+            '2026-03-23': '#ffffff',
+            '2026-03-24': '#f59e0b',
+            '2026-03-25': '#10b981'
+        };
+
+        // Yaygın kıyafet renkleri
+        const PREDEFINED_COLORS = [
+            { id: 'black', hex: '#000000', name: 'Siyah' },
+            { id: 'white', hex: '#ffffff', name: 'Beyaz' },
+            { id: 'gray', hex: '#94a3b8', name: 'Gri' },
+            { id: 'navy', hex: '#1e3a8a', name: 'Lacivert' },
+            { id: 'blue', hex: '#3b82f6', name: 'Mavi' },
+            { id: 'red', hex: '#ef4444', name: 'Kırmızı' },
+            { id: 'green', hex: '#10b981', name: 'Yeşil' },
+            { id: 'yellow', hex: '#f59e0b', name: 'Sarı' },
+            { id: 'pink', hex: '#ec4899', name: 'Pembe' },
+            { id: 'purple', hex: '#8b5cf6', name: 'Mor' },
+            { id: 'beige', hex: '#d6d3d1', name: 'Bej/Krem' },
+            { id: 'brown', hex: '#78350f', name: 'Kahverengi' },
+        ];
+
+        const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+        const DAYS_OF_WEEK = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz']; // Pazartesiden başlatıyoruz
+
+        // --- DOM ELEMENTLERİ ---
+        const paletteContainer = document.getElementById('color-palette');
+        const customColorPicker = document.getElementById('custom-color-picker');
+        const eraserBtn = document.getElementById('eraser-btn');
+        const activeColorIndicator = document.getElementById('active-color-indicator');
+        const eraserIndicatorIcon = document.getElementById('eraser-indicator-icon');
+        const calendarContainer = document.getElementById('calendar-container');
+        const streakCounterEl = document.getElementById('streak-counter');
+        const totalDaysEl = document.getElementById('total-days');
+
+        // --- FONKSİYONLAR ---
+
+        // 1. Renk Paletini Oluştur
+        function renderPalette() {
+            paletteContainer.innerHTML = '';
+            
+            PREDEFINED_COLORS.forEach(color => {
+                const btn = document.createElement('button');
+                btn.className = `w-10 h-10 rounded-full border-2 shadow-sm flex items-center justify-center transition-transform hover:scale-110 focus:outline-none`;
+                btn.style.backgroundColor = color.hex;
+                btn.title = color.name;
+                
+                // Beyaz renk için özel kenarlık belirginliği
+                if (color.hex === '#ffffff') {
+                    btn.classList.add('border-slate-300');
+                } else {
+                    btn.classList.add('border-transparent');
+                }
+
+                // Seçili rengi vurgula
+                if (activeColor === color.hex && !isEraserActive) {
+                    btn.classList.remove('border-transparent');
+                    btn.classList.add('border-indigo-500', 'scale-110', 'ring-2', 'ring-indigo-200', 'ring-offset-1');
+                    btn.innerHTML = `<i data-lucide="check" class="w-5 h-5 ${color.hex === '#ffffff' || color.hex === '#f59e0b' ? 'text-slate-800' : 'text-white'}"></i>`;
+                }
+
+                btn.addEventListener('click', () => {
+                    setActiveColor(color.hex);
+                });
+
+                paletteContainer.appendChild(btn);
+            });
+            
+            // İkonları yeniden yükle
+            lucide.createIcons();
+        }
+
+        // 2. Aktif Rengi Ayarla
+        function setActiveColor(hex) {
+            isEraserActive = false;
+            activeColor = hex;
+            customColorPicker.value = hex; // Custom picker'ı da güncelle
+            
+            // Silgi butonunu sıfırla
+            eraserBtn.classList.remove('border-red-500', 'text-red-500', 'bg-red-50');
+            eraserBtn.classList.add('border-slate-200', 'text-slate-500', 'bg-white');
+            
+            updateIndicator();
+            renderPalette();
+        }
+
+        // 3. Silgiyi Aktifleştir
+        function toggleEraser() {
+            isEraserActive = true;
+            
+            // Silgi butonunu vurgula
+            eraserBtn.classList.remove('border-slate-200', 'text-slate-500', 'bg-white');
+            eraserBtn.classList.add('border-red-500', 'text-red-500', 'bg-red-50');
+            
+            updateIndicator();
+            renderPalette(); // Palet seçimlerini temizlemek için
+        }
+
+        // 4. Göstergeyi Güncelle
+        function updateIndicator() {
+            if (isEraserActive) {
+                activeColorIndicator.style.backgroundColor = 'transparent';
+                activeColorIndicator.classList.add('border-dashed', 'border-red-300');
+                eraserIndicatorIcon.classList.remove('hidden');
+            } else {
+                activeColorIndicator.style.backgroundColor = activeColor;
+                activeColorIndicator.classList.remove('border-dashed', 'border-red-300');
+                eraserIndicatorIcon.classList.add('hidden');
+            }
+        }
+
+        // 5. Takvimi Oluştur
+        function renderCalendar() {
+            calendarContainer.innerHTML = '';
+            
+            for (let monthIndex = 0; monthIndex < 12; monthIndex++) {
+                const monthCard = document.createElement('div');
+                monthCard.className = 'bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col';
+                
+                // Ay Başlığı
+                const monthHeader = document.createElement('div');
+                monthHeader.className = 'flex items-center justify-between mb-4';
+                monthHeader.innerHTML = `
+                    <h2 class="text-lg font-bold text-slate-700">${MONTHS[monthIndex]} ${YEAR}</h2>
+                `;
+                monthCard.appendChild(monthHeader);
+
+                // Gün İsimleri Grid'i
+                const daysGrid = document.createElement('div');
+                daysGrid.className = 'grid grid-cols-7 gap-1 mb-2';
+                
+                DAYS_OF_WEEK.forEach(day => {
+                    const dayLabel = document.createElement('div');
+                    dayLabel.className = 'text-center text-[10px] font-bold text-slate-400 uppercase';
+                    dayLabel.textContent = day;
+                    daysGrid.appendChild(dayLabel);
+                });
+                monthCard.appendChild(daysGrid);
+
+                // Tarih Grid'i
+                const datesGrid = document.createElement('div');
+                datesGrid.className = 'grid grid-cols-7 gap-1';
+
+                const daysInMonth = new Date(YEAR, monthIndex + 1, 0).getDate();
+                // Ayın ilk gününün haftanın hangi günü olduğunu bul (0: Pazar, 1: Pzt... JS'de böyle)
+                // Bizim grid Pzt'den başlıyor, o yüzden kaydırma yapmalıyız
+                let firstDayIndex = new Date(YEAR, monthIndex, 1).getDay();
+                firstDayIndex = firstDayIndex === 0 ? 6 : firstDayIndex - 1; // Pazartesi 0 olacak şekilde ayarla
+
+                // Boş kutular (Ayın ilk gününe kadar)
+                for (let i = 0; i < firstDayIndex; i++) {
+                    const emptyDiv = document.createElement('div');
+                    emptyDiv.className = 'w-full aspect-square';
+                    datesGrid.appendChild(emptyDiv);
+                }
+
+                // Gün kutuları
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateStr = `${YEAR}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const btn = document.createElement('button');
+                    btn.className = 'day-btn w-full aspect-square rounded-md sm:rounded-lg flex items-center justify-center text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-1 border border-slate-100';
+                    
+                    // Tarihte kayıtlı renk var mı?
+                    const savedColor = dayColors[dateStr];
+                    if (savedColor) {
+                        btn.style.backgroundColor = savedColor;
+                        // Yazı rengi kontrast ayarı (açık renkte koyu yazı, koyuda açık yazı)
+                        btn.style.color = getContrastYIQ(savedColor);
+                        if(savedColor === '#ffffff') btn.classList.add('border-slate-300'); // Beyaz için belirgin kenarlık
+                    } else {
+                        btn.className += ' bg-slate-50 text-slate-400 hover:bg-slate-200';
+                    }
+
+                    btn.textContent = day;
+                    btn.title = `${day} ${MONTHS[monthIndex]} ${YEAR}`;
+
+                    // Tıklama Olayı (Renk Atama / Silme)
+                    btn.addEventListener('click', () => {
+                        if (isEraserActive) {
+                            delete dayColors[dateStr];
+                            btn.style.backgroundColor = '';
+                            btn.style.color = '';
+                            btn.className = 'day-btn w-full aspect-square rounded-md sm:rounded-lg flex items-center justify-center text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-1 border border-slate-100 bg-slate-50 text-slate-400 hover:bg-slate-200';
+                        } else {
+                            dayColors[dateStr] = activeColor;
+                            btn.style.backgroundColor = activeColor;
+                            btn.style.color = getContrastYIQ(activeColor);
+                            
+                            // Class temizliği
+                            btn.className = 'day-btn w-full aspect-square rounded-md sm:rounded-lg flex items-center justify-center text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-1';
+                            if(activeColor === '#ffffff') {
+                                btn.classList.add('border', 'border-slate-300');
+                            }
+                        }
+                        updateStats();
+                    });
+
+                    datesGrid.appendChild(btn);
+                }
+
+                monthCard.appendChild(datesGrid);
+                calendarContainer.appendChild(monthCard);
+            }
+        }
+
+        // 6. İstatistikleri (Zinciri) Hesapla
+        function updateStats() {
+            let maxStreak = 0;
+            let currentStreak = 0;
+            let totalFilled = Object.keys(dayColors).length;
+            
+            // Bugünün tarihini bul
+            const today = new Date();
+            // Geçmişten bugüne doğru dönerek zinciri hesapla
+            const startDate = new Date(YEAR, 0, 1);
+            
+            // Eğer yıl şu anki yıldan küçükse (örneğin 2026 yılı için bakıyoruz ama şu an 2026 bitmişse) son güne kadar bakarız
+            const endDate = (today.getFullYear() === YEAR) ? today : new Date(YEAR, 11, 31);
+
+            let tempStreak = 0;
+            
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                const dateString = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                
+                if (dayColors[dateString]) {
+                    tempStreak++;
+                    if (tempStreak > maxStreak) {
+                        maxStreak = tempStreak;
+                    }
+                    currentStreak = tempStreak; // Zincir devam ediyorsa güncellenir
+                } else {
+                    // Sadece bugüne gelmediysek zinciri kır. Bugün işaretlenmemişse hala dünün zinciri geçerli sayılabilir (opsiyonel mantık)
+                    const isToday = d.toDateString() === today.toDateString();
+                    if(!isToday) {
+                        tempStreak = 0;
+                    }
+                }
+            }
+
+            // Arayüzü güncelle
+            streakCounterEl.textContent = `${currentStreak} Gün`;
+            totalDaysEl.textContent = `${totalFilled} Gün`;
+            
+            // Eğer zincir 3 günü geçerse ateş ikonuna animasyon ekle
+            const flameIcon = document.querySelector('[data-lucide="flame"]');
+            if (currentStreak >= 3) {
+                flameIcon.classList.add('animate-pulse', 'text-red-500');
+            } else {
+                flameIcon.classList.remove('animate-pulse', 'text-red-500');
+                flameIcon.classList.add('text-orange-500');
+            }
+        }
+
+        // --- YARDIMCI FONKSİYONLAR ---
+        
+        // Arka plan rengine göre yazının siyah mı beyaz mı olacağını belirler
+        function getContrastYIQ(hexcolor) {
+            // Hex'i RGB'ye çevir
+            hexcolor = hexcolor.replace("#", "");
+            var r = parseInt(hexcolor.substr(0,2),16);
+            var g = parseInt(hexcolor.substr(2,2),16);
+            var b = parseInt(hexcolor.substr(4,2),16);
+            // YIQ denklemi
+            var yiq = ((r*299)+(g*587)+(b*114))/1000;
+            return (yiq >= 128) ? '#1e293b' : '#ffffff'; // slate-800 veya white
+        }
+
+
+        // --- EVENT LISTENERS ---
+        customColorPicker.addEventListener('input', (e) => {
+            setActiveColor(e.target.value);
+        });
+
+        eraserBtn.addEventListener('click', toggleEraser);
+
+        // --- BAŞLATMA ---
+        function init() {
+            lucide.createIcons();
+            renderPalette();
+            updateIndicator();
+            renderCalendar();
+            updateStats();
+        }
+
+        // Uygulamayı başlat
+        init();
+
+    </script>
+</body>
+</html>
